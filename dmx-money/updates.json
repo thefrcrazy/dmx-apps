@@ -1,13 +1,13 @@
 {
-  "version": "2.2.4",
-  "notes": "- Assistant : toutes les versions précisent que DmxMoney et son analyseur intégré sont gratuits, sans abonnement DmxMoney. Les outils d’IA tiers restent facultatifs ; leurs abonnements ou frais éventuels sont facturés séparément par leurs fournisseurs.\n- Windows : l’icône DmxMoney remplace l’icône générique dans la barre de titre de la fenêtre.\n- Microsoft Store : fiche et déclaration d’achats externes clarifiées pour les services d’IA facultatifs (règle 10.8.2). DmxMoney reste gratuit.",
+  "version": "2.2.5",
+  "notes": "- Paramètres : les onglets suivent l'ordre Général, Compagnon mobile, Assistant.\n- Windows : les fenêtres larges, dont l'assistant et l'import de relevé, ne sont plus coupées à droite ; le bouton Envoyer de l'assistant s'affiche en entier.\n- Windows : l'onglet Général des paramètres n'est plus décalé ni coupé à droite.\n- Windows : Quitter et le numéro de version passent sous Catégories et Paramètres.",
   "platforms": {
     "darwin-arm64": {
-      "url": "https://github.com/thefrcrazy/dmx-apps/releases/download/dmx-money-v2.2.4/DmxMoney-2.2.4-apple-silicon.dmg",
+      "url": "https://github.com/thefrcrazy/dmx-apps/releases/download/dmx-money-v2.2.5/DmxMoney-2.2.5-apple-silicon.dmg",
       "minimumSystemVersion": "26.0"
     },
     "darwin-x86_64": {
-      "url": "https://github.com/thefrcrazy/dmx-apps/releases/download/dmx-money-v2.2.4/DmxMoney-2.2.4-intel-catalina.dmg",
+      "url": "https://github.com/thefrcrazy/dmx-apps/releases/download/dmx-money-v2.2.5/DmxMoney-2.2.5-intel-catalina.dmg",
       "minimumSystemVersion": "10.15"
     }
   }
