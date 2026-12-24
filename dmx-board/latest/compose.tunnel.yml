@@ -1,0 +1,25 @@
+# Cloudflare Tunnel au lieu de Traefik : aucun port ouvert sur ce serveur. Cloudflare tient le
+# certificat de DMX_DOMAIN et transmet à Caddy sur le réseau privé de Compose.
+# Jeton du tunnel dans data/secrets/cloudflared_token (0600), jamais affiché ni collé ailleurs.
+#   COMPOSE_FILE=docker-compose.yml:compose.tunnel.yml
+services:
+  web:
+    labels: !reset []
+    networks: !override [application]
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    command: [tunnel, --no-autoupdate, run, --token-file, /run/dmx/cloudflared_token]
+    volumes:
+      - ${DATA_PATH:-./data}/secrets/cloudflared_token:/run/dmx/cloudflared_token:ro
+    networks: [application]
+    depends_on:
+      web: { condition: service_started }
+
+networks:
+  proxied: !reset null

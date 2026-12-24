@@ -1,0 +1,11 @@
+# Fichiers joints dans un stockage S3 (MinIO, Cloudflare R2, Backblaze B2, AWS) au lieu de
+# data/files. Le bucket existe et reste privé ; identifiant et clé dans data/secrets/s3_access_key
+# et data/secrets/s3_secret_key (0600, propriétaire APP_UID).
+#   COMPOSE_FILE=docker-compose.yml:compose.s3.yml
+services:
+  backend:
+    environment:
+      DMX_FILES_BACKEND: s3
+      DMX_S3_ENDPOINT: ${DMX_S3_ENDPOINT:?Renseigner DMX_S3_ENDPOINT, par exemple https://<compte>.r2.cloudflarestorage.com}
+      DMX_S3_BUCKET: ${DMX_S3_BUCKET:?Renseigner DMX_S3_BUCKET}
+      DMX_S3_REGION: ${DMX_S3_REGION:-auto}

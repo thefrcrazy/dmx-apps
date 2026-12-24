@@ -1,0 +1,77 @@
+# Traefik, commun à tous les projets de ce serveur : il reçoit Internet, tient les certificats et
+# envoie chaque adresse au bon conteneur. Un seul par serveur, dans son propre dossier. DMX Board
+# s'y branche par le réseau « proxied » et ses labels, comme tout autre projet.
+# Vous avez déjà un Traefik : ne prenez pas ce fichier, réglez les TRAEFIK_* du .env de DMX Board.
+#   mkdir traefik && cd traefik      (ce fichier, nommé docker-compose.yml)
+#   docker compose up -d
+name: traefik
+
+x-common: &common
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  pids_limit: 256
+  mem_limit: 256m
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  traefik:
+    <<: *common
+    image: traefik:v3.8.3
+    command:
+      - --entrypoints.web.address=:8000
+      - --entrypoints.web.http.redirections.entrypoint.to=:443
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:8443
+      # Une minute par défaut : un fichier de 50 Mio serait coupé sur une connexion lente.
+      - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=15m
+      # Let's Encrypt vérifie chaque adresse par le port 443 : ni clé de DNS, ni e-mail à donner.
+      - --certificatesresolvers.leresolver.acme.tlschallenge=true
+      - --certificatesresolvers.leresolver.acme.storage=/certificates/acme.json
+      - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=${TRAEFIK_NETWORK:-proxied}
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+      - --ping=true
+      - --accesslog=true
+      - --accesslog.filters.statuscodes=400-599
+    # Un NAS occupe souvent 80 et 443 : TRAEFIK_HTTP_PORT=8080, TRAEFIK_HTTPS_PORT=8443, et la box
+    # envoie son 443 vers ce 8443. Dehors, il faut que ce soit 443 : le certificat en dépend.
+    ports:
+      - ${TRAEFIK_BIND_IP:-0.0.0.0}:${TRAEFIK_HTTP_PORT:-80}:8000
+      - ${TRAEFIK_BIND_IP:-0.0.0.0}:${TRAEFIK_HTTPS_PORT:-443}:8443
+    volumes:
+      # Redemandés tout seuls si on les perd : inutile de les sauvegarder.
+      - certificates:/certificates
+    networks: [proxied, docker-api]
+    depends_on: [socket-proxy]
+    healthcheck:
+      test: [CMD, traefik, healthcheck, --ping=true]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Traefik ne touche pas à Docker : il lit seulement la liste des conteneurs, à travers ce filtre.
+  socket-proxy:
+    <<: *common
+    image: linuxserver/socket-proxy:3.4.10
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    tmpfs: [/run]
+    networks: [docker-api]
+
+volumes:
+  certificates:
+
+networks:
+  proxied:
+    name: ${TRAEFIK_NETWORK:-proxied}
+  docker-api:
+    internal: true

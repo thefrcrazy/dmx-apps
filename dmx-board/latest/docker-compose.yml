@@ -1,0 +1,280 @@
+# DMX Board, auto-hébergé, derrière Traefik (traefik.yml, ou celui que vous avez déjà). Il suffit de
+# ce fichier, du .env à côté (modèle : .env.example) et de :
+#   docker compose up -d
+# Les dossiers, les secrets et la base se créent seuls au premier démarrage ; tout est dans ./data
+# (DATA_PATH), au nom de APP_UID:APP_GID. Les applications de bureau se téléchargent à part.
+#
+# Premier compte : docker compose exec backend setup-code   (code valable une heure)
+# Sauvegarde     : docker compose run --rm backup           (dans ./data/backups)
+# Restauration   : docker compose run --rm restore NOM      (voir README.md)
+# Mise à jour    : changer IMAGE_TAG, puis docker compose pull && docker compose up -d
+name: ${COMPOSE_PROJECT_NAME:-dmx-board}
+
+x-service: &service
+  restart: unless-stopped
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-images:
+  server: &server ${DMX_IMAGE_PREFIX:-ghcr.io/thefrcrazy/dmx-board}-server:${IMAGE_TAG:-latest}
+  web: &web ${DMX_IMAGE_PREFIX:-ghcr.io/thefrcrazy/dmx-board}-web:${IMAGE_TAG:-latest}
+
+services:
+  # Prépare ./data et les secrets manquants, puis s'arrête. Seul service démarré en root : le
+  # temps de donner les dossiers à APP_UID:APP_GID, sans réseau.
+  init:
+    image: *server
+    platform: ${DOCKER_PLATFORM:-}
+    user: "0:0"
+    restart: "no"
+    read_only: true
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    entrypoint: [/usr/local/bin/dmx-init]
+    environment:
+      APP_UID: ${APP_UID:-1000}
+      APP_GID: ${APP_GID:-1000}
+    volumes:
+      - ${DATA_PATH:-./data}:/data
+
+  postgres:
+    <<: *service
+    image: postgres:19.0-trixie
+    # Compose dépose son script de départ dans le conteneur : pas de racine en lecture seule ici.
+    read_only: false
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/dmx/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+      DMX_DATABASE_PASSWORD_FILE: /run/dmx/dmx_database_password
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      # Depuis la version 18, l'image range sa base dans un dossier à son numéro.
+      - ${DATA_PATH:-./data}/postgres:/var/lib/postgresql
+      - ${DATA_PATH:-./data}/secrets:/run/dmx:ro
+    configs:
+      - source: database-role
+        target: /docker-entrypoint-initdb.d/10-dmx.sh
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=8m,mode=1777
+    shm_size: 128mb
+    networks: [database]
+    depends_on:
+      init: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Budgets de tentatives et signaux en direct : rien n'est écrit sur le disque.
+  valkey:
+    <<: *service
+    image: valkey/valkey:9.2.2
+    read_only: false
+    entrypoint: [/bin/sh, /usr/local/bin/dmx-valkey]
+    configs:
+      - source: valkey-start
+        target: /usr/local/bin/dmx-valkey
+    volumes:
+      - ${DATA_PATH:-./data}/secrets:/run/dmx:ro
+    tmpfs: ["/tmp:size=160m,mode=1777"]
+    networks: [database]
+    depends_on:
+      init: { condition: service_completed_successfully }
+    healthcheck:
+      # NOAUTH est une réponse : le serveur écoute, et le mot de passe reste hors des processus.
+      test: [CMD-SHELL, "valkey-cli ping 2>&1 | grep -Eq 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *service
+    image: *server
+    platform: ${DOCKER_PLATFORM:-}
+    environment:
+      DMX_BIND: 0.0.0.0:8080
+      DMX_DATABASE_HOST: postgres
+      DMX_WEB_ORIGIN: ${DMX_PUBLIC_ORIGIN:-https://${DMX_DOMAIN}}
+      DMX_FILES_BACKEND: disk
+      DMX_FILES_DIR: /data/files
+      DMX_FILES_MAX_BYTES: ${DMX_FILES_MAX_BYTES:-52428800}
+      DMX_FILES_COMPANY_BYTES: ${DMX_FILES_COMPANY_BYTES:-21474836480}
+      DMX_VALKEY_URL: redis://valkey:6379
+      DMX_TRUSTED_PROXIES: ${DMX_TRUSTED_PROXIES:-private}
+      DMX_UPDATE_CHECK: ${DMX_UPDATE_CHECK:-on}
+      RUST_LOG: ${RUST_LOG:-dmx_server=info}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - ${DATA_PATH:-./data}/files:/data/files
+      - ${DATA_PATH:-./data}/secrets:/run/dmx:ro
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    networks: [application, database]
+    depends_on:
+      postgres: { condition: service_healthy }
+      # Le serveur fonctionne aussi sans lui, seul dans son processus.
+      valkey: { condition: service_started }
+
+  web:
+    <<: *service
+    image: *web
+    platform: ${DOCKER_PLATFORM:-}
+    environment:
+      DMX_DOMAIN: ${DMX_DOMAIN:?Renseigner DMX_DOMAIN dans .env}
+      # Traefik tient le certificat et annonce le visiteur (X-Forwarded-For) depuis le réseau privé.
+      DMX_SCHEME: http
+      DMX_PROXY_RANGES: private_ranges
+    # Caddy écoute sur 80 sans être root.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    # Aucun port publié : Traefik le joint par leur réseau commun.
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-proxied}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-dmx-board}.rule=Host(`${DMX_DOMAIN}`)
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-dmx-board}.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-dmx-board}.tls=true
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-dmx-board}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-leresolver}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-dmx-board}.service=${TRAEFIK_ROUTER_PREFIX:-dmx-board}
+      - traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-dmx-board}.loadbalancer.server.port=80
+    volumes:
+      - ${DATA_PATH:-./data}/caddy:/data/caddy
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks: [application, proxied]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Outils lancés à la demande, jamais avec `up`.
+  backup:
+    image: postgres:19.0-trixie
+    profiles: [outils]
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: false
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    entrypoint: [/bin/sh, /usr/local/bin/dmx-backup]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSFILE: /tmp/pgpass
+    configs:
+      - source: backup
+        target: /usr/local/bin/dmx-backup
+    volumes:
+      - ${DATA_PATH:-./data}:/data
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    networks: [database]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  restore:
+    image: postgres:19.0-trixie
+    profiles: [outils]
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: false
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    entrypoint: [/bin/sh, /usr/local/bin/dmx-restore]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSFILE: /tmp/pgpass
+    configs:
+      - source: restore
+        target: /usr/local/bin/dmx-restore
+    volumes:
+      - ${DATA_PATH:-./data}:/data
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    networks: [database]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+networks:
+  application:
+  database:
+    internal: true
+  # Le réseau de Traefik, commun aux projets de ce serveur : il existe avant DMX Board.
+  proxied:
+    name: ${TRAEFIK_NETWORK:-proxied}
+    external: true
+
+configs:
+  # Premier démarrage d'une base vide : le rôle et la base de DMX Board, sans privilèges.
+  database-role:
+    content: |
+      set -eu
+      DMX_DATABASE_PASSWORD=$$(cat "$$DMX_DATABASE_PASSWORD_FILE")
+      export DMX_DATABASE_PASSWORD
+      psql --set=ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      \getenv dmx_password DMX_DATABASE_PASSWORD
+      SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', 'dmx', :'dmx_password') \gexec
+      CREATE DATABASE dmx OWNER dmx;
+      REVOKE CONNECT ON DATABASE dmx FROM PUBLIC;
+      GRANT CONNECT ON DATABASE dmx TO dmx;
+      SQL
+      unset DMX_DATABASE_PASSWORD
+
+  # Le mot de passe passe du secret à un fichier privé, jamais dans la liste des processus.
+  valkey-start:
+    content: |
+      set -eu
+      umask 077
+      password=$$(cat /run/dmx/valkey_password)
+      case "$$password" in ''|*[!a-zA-Z0-9]*) echo 'Mot de passe Valkey invalide.' >&2; exit 1 ;; esac
+      mkdir -p /tmp/valkey
+      # Le serveur n'a besoin que de compter et de prévenir : ni CONFIG, ni KEYS, ni FLUSHALL,
+      # ni DEBUG, ni MODULE, même pour qui connaîtrait le mot de passe.
+      printf 'bind * -::*\nuser default on >%s ~* &* +@all -@dangerous\ndir /tmp/valkey\nsave ""\nappendonly no\nmaxmemory 128mb\nmaxmemory-policy volatile-ttl\n' "$$password" > /tmp/valkey/valkey.conf
+      unset password
+      exec valkey-server /tmp/valkey/valkey.conf
+
+  # La base, les fichiers joints et les secrets dans une seule archive de ./data/backups. Elle
+  # contient la clé de chiffrement : à garder chiffrée, hors de ce serveur.
+  backup:
+    content: |
+      set -eu
+      umask 077
+      printf 'postgres:5432:*:postgres:%s\n' "$$(cat /data/secrets/postgres_password)" > /tmp/pgpass
+      name=dmx-board-$$(date -u +%Y-%m-%d-%H%M%S)
+      work=/tmp/$$name
+      mkdir -p "$$work"
+      pg_dump --format=custom --dbname=dmx --file="$$work/dmx.dump"
+      tar -C /data -cf "$$work/fichiers.tar" files secrets
+      tar -C /tmp -czf "/data/backups/$$name.tar.gz" "$$name"
+      rm -rf "$$work"
+      echo "Sauvegarde : data/backups/$$name.tar.gz (DATA_PATH/backups)"
+
+  # Remplace la base, les fichiers et les secrets par ceux d'une sauvegarde de ./data/backups.
+  restore:
+    content: |
+      set -eu
+      umask 077
+      name=$${1:?Indiquez la sauvegarde : docker compose run --rm restore dmx-board-AAAA-MM-JJ-HHMMSS}
+      name=$${name%.tar.gz}
+      archive=/data/backups/$$name.tar.gz
+      [ -f "$$archive" ] || { echo "Sauvegarde introuvable : $$archive" >&2; exit 1; }
+      work=/tmp/restore
+      mkdir -p "$$work"
+      tar -C "$$work" -xzf "$$archive"
+      found=$$work/$$name
+      [ -f "$$found/dmx.dump" ] || { echo 'Archive incomplète.' >&2; exit 1; }
+      printf 'postgres:5432:*:postgres:%s\n' "$$(cat /data/secrets/postgres_password)" > /tmp/pgpass
+      pg_restore --clean --if-exists --no-owner --role=dmx --exit-on-error --dbname=dmx "$$found/dmx.dump"
+      tar -C "$$work" -xf "$$found/fichiers.tar"
+      rm -rf /data/files/* /data/files/.[!.]* 2>/dev/null || true
+      cp -R "$$work/files/." /data/files/
+      for secret in auth_key auth_key.sha256; do cp "$$work/secrets/$$secret" "/data/secrets/$$secret"; done
+      rm -rf "$$work"
+      echo 'Restauration faite. Redémarrez le serveur : docker compose restart backend'
