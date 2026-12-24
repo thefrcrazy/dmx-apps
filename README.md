@@ -24,7 +24,7 @@ eux-mêmes sont hébergés dans les [releases de ce dépôt](https://github.com/
 | [**DmxMoney 2**](https://apps.develop-max.com/money) | Finances personnelles locales et privées | macOS, Windows, Linux |
 | [**DmxServerManager**](https://apps.develop-max.com/server-manager) | Panneau auto-hébergé pour serveurs de jeux | Docker, Linux, Windows |
 | [**DmxDart**](https://apps.develop-max.com/dart) | Fléchettes multijoueur, même à distance | Web (PWA) |
-| [**DmxBoard**](https://apps.develop-max.com/board) | Documents, tâches, tableurs et canvas | En développement |
+| [**DMX Board**](https://apps.develop-max.com/board) | Pages, tâches, tableurs, tableaux blancs et présentations, sur votre Mac ou votre serveur | macOS 15+ (Apple Silicon), serveur Docker, navigateur |
 
 Une fois installées, les applications se mettent à jour d'elles-mêmes à partir des flux publiés ici.
 
@@ -45,6 +45,7 @@ dmx-apps/
 ├── dmx-utilities/        appcast Sparkle, archives et deltas
 ├── dmx-money/            manifestes de mise à jour stable et bêta (macOS, Windows)
 ├── dmx-server-manager/   manifeste signé et fichiers d'installation « latest »
+├── dmx-board/            guide et fichiers d'installation du serveur (`latest`)
 ├── icons/                icônes du catalogue (DMX-Icons)
 ├── tools/                apply-dmx-icons.py
 └── index.html            redirection vers apps.develop-max.com
