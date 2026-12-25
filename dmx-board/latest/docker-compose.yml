@@ -6,7 +6,7 @@
 #
 # Les scripts sont écrits dans les commandes : d'anciens Compose (NAS) ignorent « configs » sans le dire.
 #
-# Premier compte : docker compose exec backend setup-code   (code valable une heure)
+# Premier compte : docker compose exec backend setup-code   (valable jusqu'à ce qu'il serve)
 # Sauvegarde     : docker compose run --rm backup           (dans ./data/backups)
 # Restauration   : docker compose run --rm restore NOM      (voir README.md)
 # Mise à jour    : changer IMAGE_TAG, puis docker compose pull && docker compose up -d
@@ -30,40 +30,35 @@ x-images:
   web: &web ${DMX_IMAGE_PREFIX:-ghcr.io/thefrcrazy/dmx-board}-web:${IMAGE_TAG:-latest}
 
 services:
-  # Prépare ./data et les secrets manquants, puis reste là sans rien faire : l'interface de certains
-  # NAS prend un conteneur arrêté pour une panne. Seul service démarré en root, sans réseau, le temps
-  # de donner les dossiers à APP_UID:APP_GID ; il continue sous cet utilisateur, sans aucun droit.
+  # Prépare ./data et les secrets manquants, puis s'arrête : « arrêté » est son état normal. Seul
+  # service démarré en root : le temps de donner les dossiers à APP_UID:APP_GID, sans réseau.
   init:
     container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-init
     image: *server
     platform: ${DOCKER_PLATFORM:-}
     user: "0:0"
-    restart: unless-stopped
-    stop_signal: SIGKILL
+    restart: "no"
     read_only: true
     network_mode: none
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, SETPCAP]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt: [no-new-privileges:true]
-    pids_limit: 32
     entrypoint:
       - /bin/sh
       - -c
       - |
         set -eu
         /usr/local/bin/dmx-init "$$@"
-        # `docker compose run --rm init renew-code` s'arrête une fois le code fait.
-        if [ "$$#" -gt 0 ]; then exit 0; fi
-        touch /tmp/ready
-        # Plus aucun droit, et aucun moyen d'en reprendre.
-        exec setpriv --reuid="$$APP_UID" --regid="$$APP_GID" --clear-groups --inh-caps=-all --bounding-set=-all sleep infinity
+        # Le code du premier compte reste valable jusqu'à ce qu'il serve ; ensuite il n'ouvre plus rien.
+        file=/data/secrets/bootstrap.json
+        if ! grep -q '"expires_at":"2099-' "$$file"; then
+          umask 077
+          code=$$(head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n')
+          printf '{"code":"%s","expires_at":"2099-01-01T00:00:00Z"}\n' "$$code" > "$$file.new"
+          chown "$$APP_UID:$$APP_GID" "$$file.new"
+          mv "$$file.new" "$$file"
+        fi
       - dmx-init
-    tmpfs: ["/tmp:size=1m,mode=1777"]
-    healthcheck:
-      test: [CMD, test, -e, /tmp/ready]
-      interval: 2s
-      timeout: 3s
-      retries: 60
     environment:
       APP_UID: ${APP_UID:-1000}
       APP_GID: ${APP_GID:-1000}
@@ -92,7 +87,7 @@ services:
     shm_size: 128mb
     networks: [database]
     depends_on:
-      init: { condition: service_healthy }
+      init: { condition: service_completed_successfully }
     healthcheck:
       # Prêt veut dire : avec le rôle et la base de DMX Board, sans privilèges, créés ici s'ils
       # manquent. Un premier démarrage interrompu se termine ainsi au suivant.
@@ -147,7 +142,7 @@ services:
     tmpfs: ["/tmp:size=160m,mode=1777"]
     networks: [database]
     depends_on:
-      init: { condition: service_healthy }
+      init: { condition: service_completed_successfully }
     healthcheck:
       # NOAUTH est une réponse : le serveur écoute, et le mot de passe reste hors des processus.
       test: [CMD-SHELL, "valkey-cli ping 2>&1 | grep -Eq 'PONG|NOAUTH'"]
@@ -178,6 +173,8 @@ services:
       - ${DATA_PATH:-./data}/secrets:/run/dmx:ro
     tmpfs: ["/tmp:size=64m,mode=1777"]
     networks: [application, database]
+    # Le temps de finir ce qui est en cours avant un arrêt.
+    stop_grace_period: 20s
     healthcheck:
       start_period: 3m
     depends_on:

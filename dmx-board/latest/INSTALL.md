@@ -11,7 +11,7 @@ Un serveur DMX Board s'installe avec Docker : un fichier `docker-compose.yml`, u
 
 | Service de DMX Board | Rôle |
 | --- | --- |
-| `init` | Prépare `./data` et les secrets manquants, puis attend sans rien faire (un conteneur arrêté passe pour une panne dans l'interface de certains NAS). Seul service lancé en root, sans réseau, le temps de donner les dossiers à `APP_UID:APP_GID` ; il continue sous cet utilisateur, sans aucun droit. |
+| `init` | Prépare `./data` et les secrets manquants, puis s'arrête : c'est son état normal, même si l'interface d'un NAS le signale. Seul service lancé en root, sans réseau, le temps de donner les dossiers à `APP_UID:APP_GID`. |
 | `postgres` | PostgreSQL 19 : comptes, sociétés, collections. |
 | `valkey` | Valkey (le remplaçant libre de Redis) : budgets de tentatives de connexion et signaux en direct. Rien n'y est écrit sur disque. |
 | `backend` | Le serveur Rust : API, temps réel, fichiers joints. |
@@ -46,7 +46,7 @@ docker compose up -d
 docker compose exec backend setup-code
 ```
 
-La seconde commande affiche le code de création du premier compte, valable une heure. Ouvrir l'adresse du serveur, puis « Créer le premier compte » : code, nom, e-mail, mot de passe et, si vous voulez, authentificateur (TOTP). Ce compte administre l'instance : SMTP, sociétés, comptes. Le code ne s'affiche que par cette commande, jamais dans les journaux. S'il a expiré avant d'avoir servi :
+La seconde commande affiche le code de création du premier compte, valable jusqu'à ce qu'il serve. Ouvrir l'adresse du serveur, puis « Créer le premier compte » : code, nom, e-mail, mot de passe et, si vous voulez, authentificateur (TOTP). Ce compte administre l'instance : SMTP, sociétés, comptes. Le code ne s'affiche que par cette commande, jamais dans les journaux. Pour le remplacer par un autre :
 
 ```sh
 docker compose run --rm init renew-code
@@ -93,7 +93,7 @@ sed -e 's/${DMX_DOMAIN[^}]*}/board.example.com/g' \
     -e 's/${TRAEFIK_CERT_RESOLVER[^}]*}/leresolver/g' docker-compose.yml > dmx-board.yml
 ```
 
-Coller `dmx-board.yml` dans un nouveau projet nommé `dmx-board`. Le code du premier compte s'obtient dans le terminal du conteneur `dmx-board-backend`, avec la commande `setup-code`, dans l'heure qui suit le démarrage. S'il a expiré : `dmx-init renew-code` dans le terminal de `dmx-board-init`, puis redémarrer `dmx-board-backend`.
+Coller `dmx-board.yml` dans un nouveau projet nommé `dmx-board`. Le code du premier compte s'obtient dans le terminal du conteneur `dmx-board-backend`, avec la commande `setup-code` ; il reste valable jusqu'à la création de ce compte.
 
 ## Derrière Cloudflare
 
