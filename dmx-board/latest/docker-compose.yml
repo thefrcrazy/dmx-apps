@@ -6,7 +6,7 @@
 #
 # Les scripts sont écrits dans les commandes : d'anciens Compose (NAS) ignorent « configs » sans le dire.
 #
-# Premier compte : docker compose exec backend setup-code   (valable jusqu'à ce qu'il serve)
+# Premier compte : docker compose exec backend setup-code   (un code neuf, valable une heure)
 # Sauvegarde     : docker compose run --rm backup           (dans ./data/backups)
 # Restauration   : docker compose run --rm restore NOM      (voir README.md)
 # Mise à jour    : changer IMAGE_TAG, puis docker compose pull && docker compose up -d
@@ -43,22 +43,7 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt: [no-new-privileges:true]
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        set -eu
-        /usr/local/bin/dmx-init "$$@"
-        # Le code du premier compte reste valable jusqu'à ce qu'il serve ; ensuite il n'ouvre plus rien.
-        file=/data/secrets/bootstrap.json
-        if ! grep -q '"expires_at":"2099-' "$$file"; then
-          umask 077
-          code=$$(head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n')
-          printf '{"code":"%s","expires_at":"2099-01-01T00:00:00Z"}\n' "$$code" > "$$file.new"
-          chown "$$APP_UID:$$APP_GID" "$$file.new"
-          mv "$$file.new" "$$file"
-        fi
-      - dmx-init
+    entrypoint: [/usr/local/bin/dmx-init]
     environment:
       APP_UID: ${APP_UID:-1000}
       APP_GID: ${APP_GID:-1000}

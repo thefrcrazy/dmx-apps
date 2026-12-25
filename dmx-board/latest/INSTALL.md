@@ -25,7 +25,7 @@ Tout ce qui doit être gardé est dans `./data` (`DATA_PATH`), au nom de l'utili
 Il faut un nom de domaine qui pointe vers le serveur, et son port 443 ouvert (80 en plus, pour que `http://` mène à `https://`).
 
 ```sh
-version=26.12.1
+version=26.12.2
 files=https://github.com/thefrcrazy/dmx-apps/releases/download/dmx-board-v$version
 mkdir -p traefik dmx-board
 
@@ -46,12 +46,7 @@ docker compose up -d
 docker compose exec backend setup-code
 ```
 
-La seconde commande affiche le code de création du premier compte, valable jusqu'à ce qu'il serve. Ouvrir l'adresse du serveur, puis « Créer le premier compte » : code, nom, e-mail, mot de passe et, si vous voulez, authentificateur (TOTP). Ce compte administre l'instance : SMTP, sociétés, comptes. Le code ne s'affiche que par cette commande, jamais dans les journaux. Pour le remplacer par un autre :
-
-```sh
-docker compose run --rm init renew-code
-docker compose restart backend
-```
+La seconde commande affiche un code pour créer le premier compte, neuf à chaque fois et valable une heure. Ouvrir l'adresse du serveur, puis « Créer le premier compte » : code, nom, e-mail, mot de passe ou clé d'accès. Ce compte administre le serveur ; à sa première connexion, un guide règle avec lui l'envoi d'e-mails, les accès, la place des fichiers et la première société. Le code ne s'affiche que par cette commande, jamais dans les journaux.
 
 Le premier démarrage crée sans les afficher les mots de passe de PostgreSQL et de Valkey et la clé de chiffrement des authentificateurs, dans `data/secrets` (`0600`). Les démarrages suivants les gardent. Une clé perdue n'est jamais recréée : il faut restaurer la sauvegarde.
 
@@ -93,7 +88,7 @@ sed -e 's/${DMX_DOMAIN[^}]*}/board.example.com/g' \
     -e 's/${TRAEFIK_CERT_RESOLVER[^}]*}/leresolver/g' docker-compose.yml > dmx-board.yml
 ```
 
-Coller `dmx-board.yml` dans un nouveau projet nommé `dmx-board`. Le code du premier compte s'obtient dans le terminal du conteneur `dmx-board-backend`, avec la commande `setup-code` ; il reste valable jusqu'à la création de ce compte.
+Coller `dmx-board.yml` dans un nouveau projet nommé `dmx-board`. Le code du premier compte s'obtient dans le terminal du conteneur `dmx-board-backend`, avec la commande `setup-code` : un code neuf à chaque fois, valable une heure.
 
 ## Derrière Cloudflare
 
