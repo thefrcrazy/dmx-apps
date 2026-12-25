@@ -25,7 +25,7 @@ Tout ce qui doit être gardé est dans `./data` (`DATA_PATH`), au nom de l'utili
 Il faut un nom de domaine qui pointe vers le serveur, et son port 443 ouvert (80 en plus, pour que `http://` mène à `https://`).
 
 ```sh
-version=0.1.0
+version=26.12.1
 files=https://github.com/thefrcrazy/dmx-apps/releases/download/dmx-board-v$version
 mkdir -p traefik dmx-board
 
@@ -58,7 +58,7 @@ Le premier démarrage crée sans les afficher les mots de passe de PostgreSQL et
 | Réglage du `.env` | Valeur |
 | --- | --- |
 | `DMX_DOMAIN` | Le nom de domaine, sans `https://`. **Le seul obligatoire.** |
-| `IMAGE_TAG` | La version : `0.1.0`, `0.1` (dernière 0.1.x) ou `latest`. La même version de l'application de bureau va avec. |
+| `IMAGE_TAG` | La version, année.mois.itération : `26.12.1`, `26.12` (la dernière de décembre 2026) ou `latest`. La même version de l'application de bureau va avec. |
 | `APP_UID`, `APP_GID` | L'utilisateur propriétaire de `./data` (commande `id` sur le serveur). Les services tournent sous cet utilisateur, jamais en root. |
 | `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER` | Déjà justes avec le `traefik.yml` fourni. Avec le vôtre : son réseau partagé, son entrée HTTPS et le nom de son résolveur de certificats. |
 | `DMX_FILES_MAX_BYTES`, `DMX_FILES_COMPANY_BYTES` | Taille d'un fichier joint (50 Mio au plus), et place de tous ceux d'une société au départ (20 Gio). Cette place se règle ensuite dans l'application, administration du serveur, « Place des fichiers » : pour toutes les sociétés, puis pour chacune. |
@@ -98,7 +98,7 @@ Coller `dmx-board.yml` dans un nouveau projet nommé `dmx-board`. Le code du pre
 ## Derrière Cloudflare
 
 - **Nuage gris (DNS seul)** : rien à changer.
-- **Nuage orange (proxifié)** : dans le `.env`, `DMX_TRUSTED_PROXIES=private,cloudflare`. Chaque visiteur garde ainsi ses propres limites de tentatives de connexion, même si Traefik ne connaît pas Cloudflare (à partir de la version 0.1.1). Let's Encrypt ne peut plus vérifier le domaine par le port 443 : le mode « Full » de Cloudflare accepte le certificat provisoire de Traefik ; « Full (strict) » demande un résolveur Traefik par DNS (`dnschallenge`).
+- **Nuage orange (proxifié)** : dans le `.env`, `DMX_TRUSTED_PROXIES=private,cloudflare`. Chaque visiteur garde ainsi ses propres limites de tentatives de connexion, même si Traefik ne connaît pas Cloudflare (à partir de la version 26.12.1). Let's Encrypt ne peut plus vérifier le domaine par le port 443 : le mode « Full » de Cloudflare accepte le certificat provisoire de Traefik ; « Full (strict) » demande un résolveur Traefik par DNS (`dnschallenge`).
 - **Sans ouvrir de port** : `compose.tunnel.yml`.
 
 Ne pas placer Cloudflare Access devant `/api` (les applications de bureau ne savent pas répondre à son défi), et désactiver Rocket Loader et la minification pour ce nom d'hôte (la politique de sécurité refuse les scripts réécrits).
@@ -110,7 +110,7 @@ Ne pas placer Cloudflare Access devant `/api` (les applications de bureau ne sav
 ## Mise à jour
 
 ```sh
-# IMAGE_TAG=0.2.0 dans .env, puis :
+# IMAGE_TAG=27.1.1 dans .env, puis :
 docker compose pull
 docker compose up -d
 ```
