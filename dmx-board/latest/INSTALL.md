@@ -11,7 +11,7 @@ Un serveur DMX Board s'installe avec Docker : un fichier `docker-compose.yml`, u
 
 | Service de DMX Board | Rôle |
 | --- | --- |
-| `init` | Prépare `./data` et les secrets manquants, puis s'arrête. Seul service lancé en root, sans réseau, le temps de donner les dossiers à `APP_UID:APP_GID`. |
+| `init` | Prépare `./data` et les secrets manquants, puis attend sans rien faire (un conteneur arrêté passe pour une panne dans l'interface de certains NAS). Seul service lancé en root, sans réseau, le temps de donner les dossiers à `APP_UID:APP_GID` ; il continue sous cet utilisateur, sans aucun droit. |
 | `postgres` | PostgreSQL 19 : comptes, sociétés, collections. |
 | `valkey` | Valkey (le remplaçant libre de Redis) : budgets de tentatives de connexion et signaux en direct. Rien n'y est écrit sur disque. |
 | `backend` | Le serveur Rust : API, temps réel, fichiers joints. |
@@ -84,10 +84,21 @@ TRAEFIK_HTTPS_PORT=8443
 
 Sur la box : port **443** en TCP vers l'adresse du NAS, port **8443**. Dehors, il faut que ce soit 443 : le certificat en dépend. `APP_UID` et `APP_GID` sont ceux de l'utilisateur qui possède le dossier partagé ; placer `DATA_PATH` sur un volume sauvegardé. Tout hôte Docker x86-64 ou ARM64 avec 2 Go de mémoire libres convient.
 
+### Sans fichier `.env`
+
+L'interface Docker d'un NAS ne demande souvent qu'un texte à coller. Tous les réglages ont une valeur par défaut, sauf l'adresse : écrite dans `docker-compose.yml`, elle suffit. Sur un ordinateur, dans le dossier où il est téléchargé :
+
+```sh
+sed -e 's/${DMX_DOMAIN[^}]*}/board.example.com/g' \
+    -e 's/${TRAEFIK_CERT_RESOLVER[^}]*}/leresolver/g' docker-compose.yml > dmx-board.yml
+```
+
+Coller `dmx-board.yml` dans un nouveau projet nommé `dmx-board`. Le code du premier compte s'obtient dans le terminal du conteneur `dmx-board-backend`, avec la commande `setup-code`, dans l'heure qui suit le démarrage. S'il a expiré : `dmx-init renew-code` dans le terminal de `dmx-board-init`, puis redémarrer `dmx-board-backend`.
+
 ## Derrière Cloudflare
 
 - **Nuage gris (DNS seul)** : rien à changer.
-- **Nuage orange (proxifié)** : la vérification du certificat par le port 443 échoue ; il faut un résolveur Traefik par DNS (`dnschallenge`), et dire à Traefik de croire [les adresses de Cloudflare](https://www.cloudflare.com/ips/) (`--entrypoints.websecure.forwardedheaders.trustedips=…`). Dans le `.env` de DMX Board : `DMX_TRUSTED_PROXIES=private,cloudflare`. Sans ces deux réglages, les visiteurs partagent le même budget de tentatives de connexion.
+- **Nuage orange (proxifié)** : dans le `.env`, `DMX_TRUSTED_PROXIES=private,cloudflare`. Chaque visiteur garde ainsi ses propres limites de tentatives de connexion, même si Traefik ne connaît pas Cloudflare (à partir de la version 0.1.1). Let's Encrypt ne peut plus vérifier le domaine par le port 443 : le mode « Full » de Cloudflare accepte le certificat provisoire de Traefik ; « Full (strict) » demande un résolveur Traefik par DNS (`dnschallenge`).
 - **Sans ouvrir de port** : `compose.tunnel.yml`.
 
 Ne pas placer Cloudflare Access devant `/api` (les applications de bureau ne savent pas répondre à son défi), et désactiver Rocket Loader et la minification pour ce nom d'hôte (la politique de sécurité refuse les scripts réécrits).
