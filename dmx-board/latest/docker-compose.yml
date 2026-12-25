@@ -9,7 +9,8 @@
 # Premier compte : docker compose exec backend setup-code   (un code neuf, valable une heure)
 # Sauvegarde     : docker compose run --rm backup           (dans ./data/backups)
 # Restauration   : docker compose run --rm restore NOM      (voir README.md)
-# Mise à jour    : changer IMAGE_TAG, puis docker compose pull && docker compose up -d
+# Mise à jour    : docker compose up -d                     (prend la dernière version publiée)
+#                  Ce fichier ne change pas. Pour rester sur une version : IMAGE_TAG dans .env.
 # COMPOSE_PROJECT_NAME, dans .env, le remplace.
 name: dmx-board
 
@@ -25,6 +26,8 @@ x-service: &service
     driver: json-file
     options: { max-size: 10m, max-file: "3" }
 
+# Chaque `up` demande s'il existe une version plus récente. Sans réponse, il s'arrête avant de toucher
+# à ce qui tourne ; un simple redémarrage ne demande rien.
 x-images:
   server: &server ${DMX_IMAGE_PREFIX:-ghcr.io/thefrcrazy/dmx-board}-server:${IMAGE_TAG:-latest}
   web: &web ${DMX_IMAGE_PREFIX:-ghcr.io/thefrcrazy/dmx-board}-web:${IMAGE_TAG:-latest}
@@ -35,6 +38,7 @@ services:
   init:
     container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-init
     image: *server
+    pull_policy: always
     platform: ${DOCKER_PLATFORM:-}
     user: "0:0"
     restart: "no"
@@ -53,7 +57,7 @@ services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-postgres
     <<: *service
-    image: postgres:19.0-trixie
+    image: postgres:19-trixie
     read_only: false
     environment:
       POSTGRES_DB: postgres
@@ -105,7 +109,7 @@ services:
   valkey:
     container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-valkey
     <<: *service
-    image: valkey/valkey:9.2.2
+    image: valkey/valkey:9-trixie
     read_only: false
     # Le mot de passe passe du secret à un fichier privé, jamais dans la liste des processus.
     entrypoint:
@@ -139,6 +143,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-backend
     <<: *service
     image: *server
+    pull_policy: always
     platform: ${DOCKER_PLATFORM:-}
     environment:
       DMX_BIND: 0.0.0.0:8080
@@ -171,6 +176,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-web
     <<: *service
     image: *web
+    pull_policy: always
     platform: ${DOCKER_PLATFORM:-}
     environment:
       DMX_DOMAIN: ${DMX_DOMAIN:?Renseigner DMX_DOMAIN dans .env}
@@ -199,7 +205,7 @@ services:
 
   # Outils lancés à la demande, jamais avec `up`.
   backup:
-    image: postgres:19.0-trixie
+    image: postgres:19-trixie
     profiles: [outils]
     user: "${APP_UID:-1000}:${APP_GID:-1000}"
     read_only: false
@@ -234,7 +240,7 @@ services:
       postgres: { condition: service_healthy }
 
   restore:
-    image: postgres:19.0-trixie
+    image: postgres:19-trixie
     profiles: [outils]
     user: "${APP_UID:-1000}:${APP_GID:-1000}"
     read_only: false

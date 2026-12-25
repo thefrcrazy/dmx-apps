@@ -25,8 +25,7 @@ Tout ce qui doit être gardé est dans `./data` (`DATA_PATH`), au nom de l'utili
 Il faut un nom de domaine qui pointe vers le serveur, et son port 443 ouvert (80 en plus, pour que `http://` mène à `https://`).
 
 ```sh
-version=26.12.2
-files=https://github.com/thefrcrazy/dmx-apps/releases/download/dmx-board-v$version
+files=https://raw.githubusercontent.com/thefrcrazy/dmx-apps/main/dmx-board/latest
 mkdir -p traefik dmx-board
 
 # 1. Traefik, une fois par serveur. À sauter si vous en avez déjà un.
@@ -53,7 +52,7 @@ Le premier démarrage crée sans les afficher les mots de passe de PostgreSQL et
 | Réglage du `.env` | Valeur |
 | --- | --- |
 | `DMX_DOMAIN` | Le nom de domaine, sans `https://`. **Le seul obligatoire.** |
-| `IMAGE_TAG` | La version, année.mois.itération : `26.12.1`, `26.12` (la dernière de décembre 2026) ou `latest`. La même version de l'application de bureau va avec. |
+| `IMAGE_TAG` | `latest`, la dernière version publiée. Pour rester sur une version, année.mois.itération : `26.12.3`, ou `26.12` pour la dernière de décembre 2026. La même version de l'application de bureau va avec. |
 | `APP_UID`, `APP_GID` | L'utilisateur propriétaire de `./data` (commande `id` sur le serveur). Les services tournent sous cet utilisateur, jamais en root. |
 | `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER` | Déjà justes avec le `traefik.yml` fourni. Avec le vôtre : son réseau partagé, son entrée HTTPS et le nom de son résolveur de certificats. |
 | `DMX_FILES_MAX_BYTES`, `DMX_FILES_COMPANY_BYTES` | Taille d'un fichier joint (50 Mio au plus), et place de tous ceux d'une société au départ (20 Gio). Cette place se règle ensuite dans l'application, administration du serveur, « Place des fichiers » : pour toutes les sociétés, puis pour chacune. |
@@ -105,12 +104,17 @@ Ne pas placer Cloudflare Access devant `/api` (les applications de bureau ne sav
 ## Mise à jour
 
 ```sh
-# IMAGE_TAG=27.1.1 dans .env, puis :
-docker compose pull
+docker compose run --rm backup
 docker compose up -d
 ```
 
-La base se met à jour seule au démarrage du serveur. Faire une sauvegarde avant.
+`up` demande chaque fois la dernière version publiée et l'installe. Sur un NAS, redéployer le projet fait la même chose. Le `docker-compose.yml` et le `.env` ne changent pas d'une version à l'autre ; quand il le faut, les notes de version le disent.
+
+- Rien ne se met à jour sans cette commande : un redémarrage du serveur garde la version en place.
+- Si les images ne peuvent pas être téléchargées, la commande s'arrête et le serveur en marche continue.
+- La base se met à jour seule au démarrage, et ne revient pas en arrière : d'où la sauvegarde.
+- PostgreSQL et Valkey suivent les correctifs de leur version majeure avec `docker compose pull`, avant `up`.
+- Pour rester sur une version : `IMAGE_TAG=26.12.3` dans `.env`.
 
 ## Sauvegarde et restauration
 
