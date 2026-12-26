@@ -11,8 +11,7 @@ Un serveur DMX Board s'installe avec Docker : un fichier `docker-compose.yml`, u
 
 | Service de DMX Board | Rôle |
 | --- | --- |
-| `init` | Prépare `./data` et les secrets manquants, puis s'arrête : c'est son état normal, même si l'interface d'un NAS le signale. Seul service lancé en root, sans réseau, le temps de donner les dossiers à `APP_UID:APP_GID`. |
-| `postgres` | PostgreSQL 19 : comptes, sociétés, collections. |
+| `postgres` | Prépare `./data` et les secrets manquants à son démarrage, puis PostgreSQL 19 : comptes, sociétés, collections. |
 | `valkey` | Valkey (le remplaçant libre de Redis) : budgets de tentatives de connexion et signaux en direct. Rien n'y est écrit sur disque. |
 | `backend` | Le serveur Rust : API, temps réel, fichiers joints. |
 | `web` | Caddy : DMX Board à `/`, ses pages de connexion, l'API à `/api`, les en-têtes de sécurité. Le seul que Traefik peut joindre. |
@@ -110,6 +109,8 @@ docker compose up -d
 
 `up` demande chaque fois la dernière version publiée et l'installe. Sur un NAS, redéployer le projet fait la même chose. Le `docker-compose.yml` et le `.env` ne changent pas d'une version à l'autre ; quand il le faut, les notes de version le disent.
 
+- Une installation d'avant garde un conteneur `init` arrêté, qui ne sert plus : `docker compose up -d --remove-orphans` le retire une fois pour toutes, ou le supprimer dans l'interface du NAS.
+- L'interface Docker d'un NAS peut signaler une nouvelle version : elle compare l'image en place à celle de `latest`. Sur un NAS UGREEN, activer la détection des mises à jour d'images dans la page « Gestion » de l'application Docker. Une étiquette fixe comme `26.12.3` ne signale jamais rien.
 - Rien ne se met à jour sans cette commande : un redémarrage du serveur garde la version en place.
 - Si les images ne peuvent pas être téléchargées, la commande s'arrête et le serveur en marche continue.
 - La base se met à jour seule au démarrage, et ne revient pas en arrière : d'où la sauvegarde.
@@ -150,7 +151,7 @@ Pour ne pas les répéter à chaque commande : `COMPOSE_FILE=docker-compose.yml:
 
 - DMX Board ne publie aucun port. Traefik ne joint que Caddy ; PostgreSQL et Valkey sont sur un réseau interne, sans accès à Internet.
 - Traefik ne touche pas au socket de Docker : un filtre (`socket-proxy`) ne lui laisse lire que la liste des conteneurs.
-- Aucun service de DMX Board ne tourne en root, sauf `init` le temps de préparer `./data`, sans réseau. Systèmes de fichiers en lecture seule, aucune capacité, `no-new-privileges`.
+- Aucun service de DMX Board ne tourne en root. `postgres` démarre ainsi le temps de préparer `./data`, sans accès à Internet, puis devient `APP_UID:APP_GID` et abandonne tous ses droits : il ne lit alors plus que sa base et les secrets. Aucune capacité gardée, `no-new-privileges` ; `backend` et `web` ont un système de fichiers en lecture seule.
 - Les cookies de session sont `HttpOnly` et, en HTTPS, `__Host-` ; les modifications exigent l'origine exacte (`https://DMX_DOMAIN`) et un jeton CSRF.
 - Traefik remplace l'adresse annoncée par un visiteur (`X-Forwarded-For`) par la vraie : un visiteur ne peut pas en changer à chaque essai de mot de passe. Caddy ne croit que le réseau privé, et le backend que Caddy.
 - Valkey exige son mot de passe et refuse les commandes d'administration (`CONFIG`, `KEYS`, `FLUSHALL`, `DEBUG`, `MODULE`…) ; le rôle PostgreSQL de l'application n'est ni superutilisateur ni créateur de rôles ou de bases.

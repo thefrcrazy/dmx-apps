@@ -33,33 +33,81 @@ x-images:
   web: &web ${DMX_IMAGE_PREFIX:-ghcr.io/thefrcrazy/dmx-board}-web:${IMAGE_TAG:-latest}
 
 services:
-  # Prépare ./data et les secrets manquants, puis s'arrête : « arrêté » est son état normal. Seul
-  # service démarré en root : le temps de donner les dossiers à APP_UID:APP_GID, sans réseau.
-  init:
-    container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-init
-    image: *server
-    pull_policy: always
-    platform: ${DOCKER_PLATFORM:-}
-    user: "0:0"
-    restart: "no"
-    read_only: true
-    network_mode: none
-    cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
-    security_opt: [no-new-privileges:true]
-    entrypoint: [/usr/local/bin/dmx-init]
-    environment:
-      APP_UID: ${APP_UID:-1000}
-      APP_GID: ${APP_GID:-1000}
-    volumes:
-      - ${DATA_PATH:-./data}:/data
-
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-dmx-board}-postgres
     <<: *service
     image: postgres:19-trixie
     read_only: false
+    # Démarre en root, seul de son espèce et sans accès à Internet, le temps de préparer ./data et les
+    # secrets manquants. Puis devient APP_UID:APP_GID et abandonne tout droit pour de bon : /root lui
+    # est fermé, et ./data avec.
+    user: "0:0"
+    init: false
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, SETPCAP]
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        umask 077
+        uid=$${APP_UID:-1000}
+        gid=$${APP_GID:-1000}
+        case "$$uid:$$gid" in
+          *[!0-9:]*|:*|*:) echo 'APP_UID et APP_GID doivent être des nombres.' >&2; exit 1 ;;
+        esac
+        if [ "$$uid" = 0 ]; then
+          echo 'APP_UID=0 refusé : les services ne tournent jamais en root.' >&2
+          exit 1
+        fi
+        # Toujours /data dans le conteneur ; un autre dossier seulement pour les essais.
+        data=$${DMX_DATA:-/data}
+        secrets=$$data/secrets
+        if [ ! -d "$$data" ] || [ ! -w "$$data" ]; then
+          echo 'Le dossier de données manque, ou ne se laisse pas écrire.' >&2
+          exit 1
+        fi
+
+        hex() { head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n'; }
+
+        own() {
+          chown -R "$$uid:$$gid" "$$@"
+        }
+
+        for folder in "$$data" "$$secrets" "$$data/postgres" "$$data/files" "$$data/caddy" "$$data/backups"; do
+          [ -d "$$folder" ] || install -d -m 0700 "$$folder"
+        done
+
+        for name in postgres_password dmx_database_password valkey_password; do
+          [ -s "$$secrets/$$name" ] || hex > "$$secrets/$$name"
+        done
+        if [ ! -s "$$secrets/auth_key" ]; then
+          if [ -s "$$secrets/auth_key.sha256" ]; then
+            echo 'Clé de chiffrement absente alors qu’une installation existe : restaurez la sauvegarde de data/secrets. Aucune clé n’est recréée.' >&2
+            exit 1
+          fi
+          hex > "$$secrets/auth_key"
+        fi
+        fingerprint=$$( (sha256sum "$$secrets/auth_key" 2>/dev/null || shasum -a 256 "$$secrets/auth_key") | cut -d' ' -f1)
+        if [ -s "$$secrets/auth_key.sha256" ] && [ "$$(cat "$$secrets/auth_key.sha256")" != "$$fingerprint" ]; then
+          echo 'La clé de chiffrement ne correspond pas à cette installation : restaurez la sauvegarde de data/secrets.' >&2
+          exit 1
+        fi
+        echo "$$fingerprint" > "$$secrets/auth_key.sha256"
+        # Le code du premier compte vient de `setup-code`, plus d'un fichier.
+        rm -f "$$secrets/bootstrap.json"
+
+        own "$$data/secrets" "$$data/files" "$$data/caddy" "$$data/backups"
+        chown "$$uid:$$gid" "$$data" "$$data/postgres"
+        chmod 0700 "$$data/secrets" "$$data/files" "$$data/postgres"
+        chmod 0600 "$$secrets"/*
+        echo "Dossier de données prêt pour $${uid}:$${gid}."
+        umask 022
+        export HOME=/var/lib/postgresql
+        exec setpriv --reuid="$$uid" --regid="$$gid" --clear-groups --inh-caps=-all --bounding-set=-all docker-entrypoint.sh postgres
     environment:
+      APP_UID: ${APP_UID:-1000}
+      APP_GID: ${APP_GID:-1000}
+      DMX_DATA: /root/data
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/dmx/postgres_password
@@ -67,6 +115,7 @@ services:
       DMX_DATABASE_PASSWORD_FILE: /run/dmx/dmx_database_password
       TZ: ${TZ:-Europe/Paris}
     volumes:
+      - ${DATA_PATH:-./data}:/root/data
       # Depuis la version 18, l'image range sa base dans un dossier à son numéro.
       - ${DATA_PATH:-./data}/postgres:/var/lib/postgresql
       - ${DATA_PATH:-./data}/secrets:/run/dmx:ro
@@ -75,13 +124,19 @@ services:
       - /var/run/postgresql:size=8m,mode=1777
     shm_size: 128mb
     networks: [database]
-    depends_on:
-      init: { condition: service_completed_successfully }
     healthcheck:
       # Prêt veut dire : avec le rôle et la base de DMX Board, sans privilèges, créés ici s'ils
       # manquent. Un premier démarrage interrompu se termine ainsi au suivant.
       test:
-        - CMD-SHELL
+        - CMD
+        - setpriv
+        - --reuid=${APP_UID:-1000}
+        - --regid=${APP_GID:-1000}
+        - --clear-groups
+        - --inh-caps=-all
+        - --bounding-set=-all
+        - /bin/sh
+        - -c
         - |
           set -eu
           # Par le réseau : pendant sa création, PostgreSQL ne répond que sur sa prise locale.
@@ -111,6 +166,10 @@ services:
     <<: *service
     image: valkey/valkey:9-trixie
     read_only: false
+    # Fait recréer ce conteneur, qui attendait `init` jusqu'à 26.12.3 : Compose ne le recrée pas pour une
+    # dépendance retirée, et un NAS qui démarre le projet par son nom cherchait encore `init`.
+    labels:
+      - studio.craivelle.dmxboard.preparation=postgres
     # Le mot de passe passe du secret à un fichier privé, jamais dans la liste des processus.
     entrypoint:
       - /bin/sh
@@ -131,7 +190,8 @@ services:
     tmpfs: ["/tmp:size=160m,mode=1777"]
     networks: [database]
     depends_on:
-      init: { condition: service_completed_successfully }
+      # Il prépare le mot de passe lu ci-dessus.
+      postgres: { condition: service_healthy }
     healthcheck:
       # NOAUTH est une réponse : le serveur écoute, et le mot de passe reste hors des processus.
       test: [CMD-SHELL, "valkey-cli ping 2>&1 | grep -Eq 'PONG|NOAUTH'"]
