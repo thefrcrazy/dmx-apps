@@ -22,7 +22,7 @@ eux-mêmes sont hébergés dans les [releases de ce dépôt](https://github.com/
 | --- | --- | --- |
 | [**DmxUtilities**](https://apps.develop-max.com/utilities) | Une quinzaine d'outils dans la barre de menus : presse-papiers, captures, OCR, Authenticator… | macOS 26+ (Apple Silicon) |
 | [**DmxMoney 2**](https://apps.develop-max.com/money) | Finances personnelles locales et privées | macOS, Windows, Linux |
-| [**DmxServerManager**](https://apps.develop-max.com/server-manager) | Panneau auto-hébergé pour serveurs de jeux | Docker, Linux, Windows |
+| [**DMX Play**](https://apps.develop-max.com/play) | Serveurs de jeux auto-hébergés, réglés depuis le navigateur. Remplace DmxServerManager | Docker sur Linux |
 | [**DmxDart**](https://apps.develop-max.com/dart) | Fléchettes multijoueur, même à distance | Web (PWA) |
 | [**DMX Board**](https://apps.develop-max.com/board) | Pages, tâches, tableurs, tableaux blancs et présentations, sur votre Mac ou votre serveur | macOS 15+ (Apple Silicon), serveur Docker, navigateur |
 
@@ -44,7 +44,8 @@ releases et les présente. L'ancienne adresse `thefrcrazy.github.io/dmx-apps/` r
 dmx-apps/
 ├── dmx-utilities/        appcast Sparkle, archives et deltas
 ├── dmx-money/            manifestes de mise à jour stable et bêta (macOS, Windows)
-├── dmx-server-manager/   manifeste signé et fichiers d'installation « latest »
+├── dmx-play/             guide et fichiers d'installation (`latest`)
+├── dmx-server-manager/   ancienne application : manifeste signé et fichiers lus par ses versions installées
 ├── dmx-board/            guide et fichiers d'installation du serveur (`latest`)
 ├── icons/                icônes du catalogue (DMX-Icons)
 ├── tools/                apply-dmx-icons.py
