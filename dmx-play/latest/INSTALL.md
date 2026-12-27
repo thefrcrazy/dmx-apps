@@ -28,10 +28,12 @@ cd ..
 
 ```sh
 files=https://raw.githubusercontent.com/thefrcrazy/dmx-apps/main/dmx-play/latest
-mkdir -p dmx-play && cd dmx-play
+mkdir -p dmx-play/data/empty && cd dmx-play
 curl -fsSL -o docker-compose.yml $files/docker-compose.yml
 curl -fsSL -o .env $files/env.example
 ```
+
+Créer `data` soi-même le garde à son nom : Docker le ferait au nom de root.
 
 Dans `.env` :
 
