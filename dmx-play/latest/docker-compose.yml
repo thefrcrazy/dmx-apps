@@ -1,0 +1,81 @@
+# DMX Play. Install, or move to the latest version:
+#   docker compose pull && docker compose up -d
+# The engine restarts only if its version changed: it alone cuts the games. To update the site only:
+#   docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
+name: dmx-play
+
+services:
+  # The site: pages, accounts, rights. It runs no game.
+  dmx-play:
+    container_name: dmx-play
+    image: ghcr.io/thefrcrazy/dmx-play:main
+    restart: unless-stopped
+    read_only: true
+    # Just long enough to give "data" to APP_UID, at the very start. It then restarts itself under that account, with no rights left. So does the engine.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 256m
+    environment:
+      ORIGIN: https://${HOST_PLAY:?HOST_PLAY is missing in .env}
+      # Traefik's container: it alone is listened to, the others on the same network are refused.
+      PROXY: ${PROXY:?PROXY is missing in .env}
+      APP_UID: ${APP_UID:-1000}
+      APP_GID: ${APP_GID:-1000}
+    volumes:
+      - ./data/site:/data
+      - ./data/socket:/socket:ro
+    networks: [proxied]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxied
+      - traefik.http.routers.dmx-play.rule=Host(`${HOST_PLAY}`)
+      - traefik.http.routers.dmx-play.entrypoints=websecure
+      # The highest Traefik accepts: no other container can claim this address in our place.
+      - traefik.http.routers.dmx-play.priority=9223372036854774807
+      - traefik.http.routers.dmx-play.tls.certresolver=leresolver
+      - traefik.http.services.dmx-play.loadbalancer.server.port=4470
+    logging: &logs
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  # The engine: it runs all the games, in the background. No access to Docker. It answers the site only, through a file in "data/socket".
+  engine:
+    container_name: dmx-play-engine
+    image: ghcr.io/thefrcrazy/dmx-play-engine:main
+    restart: unless-stopped
+    # Game ports open directly on the machine: no list to keep here when a server is created.
+    network_mode: host
+    read_only: true
+    # "exec": Java and SteamCMD unpack pieces of program there.
+    tmpfs: ["/tmp:exec,mode=1777,size=2g"]
+    # Rust and the games under Wine use a lot of this shared memory. 64 MB by default: too little for several.
+    shm_size: 2g
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 16384
+    # The memory that all games together do not exceed. 0: all of the machine's.
+    mem_limit: ${GAMES_MEMORY:-0}
+    ulimits: { nofile: 1048576 }
+    # Each game saves its world before stopping.
+    stop_grace_period: 3m
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      NAME: ${MACHINE_NAME:-}
+      APP_UID: ${APP_UID:-1000}
+      APP_GID: ${APP_GID:-1000}
+      IMPORT_ROOTS: ${IMPORTS:+/imports}
+      LEGACY_DIR: ${LEGACY:+/legacy}
+    volumes:
+      - ./data/engine:/data
+      - ./data/socket:/socket
+      # A folder of the machine to take existing servers from. Not set: an empty folder.
+      - ${IMPORTS:-./data/empty}:/imports
+      # The old DMX Server Manager, to take over. Read-only: nothing in it can be changed.
+      - ${LEGACY:-./data/empty}:/legacy:ro
+    logging: *logs
+
+networks:
+  proxied: { external: true }
