@@ -19,7 +19,7 @@ Pas encore de Traefik ? Celui de DMX Board convient tel quel, un seul par machin
 
 ```sh
 mkdir -p traefik && cd traefik
-curl -fsSL -o docker-compose.yml https://apps.develop-max.com/feeds/dmx-board/latest/traefik.yml
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/thefrcrazy/dmx-apps/main/dmx-board/latest/traefik.yml
 docker compose up -d
 cd ..
 ```
@@ -27,7 +27,7 @@ cd ..
 ## Installation
 
 ```sh
-files=https://apps.develop-max.com/feeds/dmx-play/latest
+files=https://raw.githubusercontent.com/thefrcrazy/dmx-apps/main/dmx-play/latest
 mkdir -p dmx-play && cd dmx-play
 curl -fsSL -o docker-compose.yml $files/docker-compose.yml
 curl -fsSL -o .env $files/env.example
