@@ -1,0 +1,82 @@
+# DMX Dock. To install it, or move to the latest version:
+#   docker compose pull && docker compose up -d --remove-orphans
+name: dmx-dock
+
+services:
+  # The site: accounts, rights, pages. It never sees Docker.
+  interface:
+    container_name: dmx-dock-interface
+    image: ghcr.io/thefrcrazy/dmx-dock-interface:main
+    restart: unless-stopped
+    depends_on:
+      agent: { condition: service_healthy }
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 256m
+    environment:
+      ORIGIN: https://${HOST_DOCK:?HOST_DOCK is missing in .env}
+      # The Traefik container: only this one is trusted, the others on the same network are refused.
+      PROXY: ${PROXY:?PROXY is missing in .env}
+    volumes:
+      - ./data/site:/data
+      - ./data/socket:/socket:ro
+    networks: [proxied]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxied
+      - traefik.http.routers.dmx-dock.rule=Host(`${HOST_DOCK}`)
+      - traefik.http.routers.dmx-dock.entrypoints=websecure
+      # The highest one Traefik accepts: no other container can claim this address.
+      - traefik.http.routers.dmx-dock.priority=9223372036854774807
+      - traefik.http.routers.dmx-dock.tls.certresolver=leresolver
+      - traefik.http.services.dmx-dock.loadbalancer.server.port=4480
+    logging: &logs
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  # The agent: the only one that talks to Docker. No port: it only answers the site, through a file in data/socket.
+  agent:
+    container_name: dmx-dock-agent
+    image: ghcr.io/thefrcrazy/dmx-dock-agent:main
+    restart: unless-stopped
+    init: true
+    # Root, because it talks to Docker and reads the compose files of every folder. It hands "data" back to APP_UID:APP_GID.
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    # FSETID: without it, a folder shared by a group loses that setting when a backup is restored.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, FSETID]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    # It finishes the update in progress first.
+    stop_grace_period: 15m
+    healthcheck:
+      test: [CMD, /dmx-dock-agent, health]
+      interval: 30s
+      start_period: 20s
+      start_interval: 1s
+    environment:
+      AGENT_DATA: /data
+      TOOLS_DIR: /tools
+      APP_UID: ${APP_UID:-1000}
+      APP_GID: ${APP_GID:-1000}
+      SERVER_NAME: ${SERVER_NAME:-}
+      # The registry logins already made on this server by whoever starts this file (docker login).
+      DOCKER_CONFIG: ${HOME}/.docker
+    volumes:
+      - ./data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The server's own "docker compose", the same one as in the terminal.
+      - /usr/libexec/docker/cli-plugins:/tools:ro
+      # Where the projects live, to read and edit their files. Add a line if yours are elsewhere.
+      # Not under /data, /tools or /tmp: the agent already uses these names.
+      - /home:/home
+      - /root:/root
+    logging: *logs
+
+networks:
+  proxied: { external: true }
