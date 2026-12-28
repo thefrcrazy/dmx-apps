@@ -39,11 +39,12 @@ Dans `.env` :
 
 | Réglage | Valeur |
 | --- | --- |
-| `HOST_PLAY` | L'adresse du site, sans `https://`. **Obligatoire.** |
+| `HOST_PLAY` | L'adresse du site, sans `https://`. **Obligatoire.** Les clés d'accès (Face ID, Touch ID) sont liées à elle : choisissez-la une fois pour toutes. |
 | `MACHINE_NAME` | Le nom de la machine, affiché dans le menu. |
 | `PROXY` | Le nom du conteneur ou du service Traefik sur le réseau `proxied`. C'est le seul que le site écoute. |
 | `APP_UID`, `APP_GID` | À qui appartient `./data` : les numéros que donne la commande `id`. Jamais root. |
 | `GAMES_MEMORY` | La mémoire que tous les jeux réunis ne dépassent jamais. Sans la ligne : pas de limite. |
+| `PORTS` | Les seuls ports que les jeux peuvent prendre. Facultatif, voir plus bas. |
 | `IMPORTS` | Un dossier de la machine où prendre des serveurs déjà installés. Facultatif. |
 | `LEGACY` | Le dossier d'un ancien DmxServerManager, à reprendre. Facultatif. |
 
@@ -54,9 +55,30 @@ docker compose up -d
 docker logs dmx-play
 ```
 
-La seconde commande affiche le code qui crée le premier compte. Ouvrez l'adresse du site : code, nom, e-mail et mot de passe. Ce compte est l'administrateur.
+La seconde commande affiche le code qui crée le premier compte. Ouvrez l'adresse du site : code, nom, e-mail, puis Face ID, Touch ID, une clé d'accès ou un mot de passe. Ce compte est l'administrateur.
 
-Les ports des jeux s'ouvrent directement sur la machine : pensez à les autoriser dans son pare-feu, et sur votre box.
+Plus moyen d'entrer ? Cette commande donne un lien pour choisir une nouvelle clé d'accès ou un nouveau mot de passe :
+
+```sh
+docker exec dmx-play /dmx-play link votre-adresse@exemple.fr
+```
+
+## Les ports des jeux
+
+Par défaut, ils s'ouvrent directement sur la machine : un nouveau serveur prend le premier port libre. Autorisez-les dans le pare-feu de la machine, et sur votre box.
+
+Pour garder DMX Play dans une plage à lui, sur une machine partagée par exemple, réservez-la une fois pour toutes. Créer un serveur ne relance alors jamais rien.
+
+1. Dans `.env` : `PORTS=25600-25649/tcp, 5520-5530/udp`
+2. Dans `docker-compose.yml`, au moteur, remplacez `network_mode: host` par la même liste :
+
+```yaml
+    ports:
+      - "25600-25649:25600-25649/tcp"
+      - "5520-5530:5520-5530/udp"
+```
+
+3. `docker compose up -d`. Agrandir la plage plus tard relance le moteur, donc les jeux.
 
 ## Venir de DmxServerManager
 
@@ -81,4 +103,4 @@ Pour ne mettre à jour que les pages :
 docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
 ```
 
-`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.1`, dans `docker-compose.yml`, pour les deux images.
+`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.2`, dans `docker-compose.yml`, pour les deux images.

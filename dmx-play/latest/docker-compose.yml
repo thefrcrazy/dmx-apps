@@ -45,7 +45,9 @@ services:
     container_name: dmx-play-engine
     image: ghcr.io/thefrcrazy/dmx-play-engine:main
     restart: unless-stopped
-    # Game ports open directly on the machine: no list to keep here when a server is created.
+    # Game ports open directly on the machine: no list to keep here when a server is created. Only what the firewall lets through comes in.
+    # To keep DMX Play to a few ports instead, opened by Docker once and for all: remove "network_mode", set PORTS in ".env" and write the same
+    # ranges here. Ex.: ports: ["25600-25649:25600-25649/tcp", "5520-5530:5520-5530/udp"]
     network_mode: host
     read_only: true
     # "exec": Java and SteamCMD unpack pieces of program there.
@@ -68,6 +70,7 @@ services:
       APP_GID: ${APP_GID:-1000}
       IMPORT_ROOTS: ${IMPORTS:+/imports}
       LEGACY_DIR: ${LEGACY:+/legacy}
+      PORTS: ${PORTS:-}
     volumes:
       - ./data/engine:/data
       - ./data/socket:/socket
