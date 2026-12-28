@@ -103,4 +103,4 @@ Pour ne mettre à jour que les pages :
 docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
 ```
 
-`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.5`, dans `docker-compose.yml`, pour les deux images.
+`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.6`, dans `docker-compose.yml`, pour les deux images.
