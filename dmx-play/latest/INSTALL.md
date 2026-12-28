@@ -100,14 +100,23 @@ Quand seules les pages ont changé, aucun jeu ne s'arrête. Quand le moteur chan
 Pour ne mettre à jour que les pages :
 
 ```sh
-docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
-```
-
-Installé avant la 26.12.8 ? Votre interface s'appelle encore `dmx-play-web`, et elle continue de recevoir les nouvelles versions. Pour prendre le nouveau nom, sans arrêter les jeux, dans le dossier de DMX Play :
-
-```sh
-sed -i 's/dmx-play-web/dmx-play-interface/; s#thefrcrazy/dmx-play:#thefrcrazy/dmx-play-interface:#' docker-compose.yml
-docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
+docker compose pull dmx-play-interface && docker compose up -d --no-deps dmx-play-interface
 ```
 
 `main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.8`, dans `docker-compose.yml`, pour les deux images.
+
+### Passer de l'image `dmx-play` à `dmx-play-interface`
+
+Votre `docker-compose.yml` contient une ligne `engine:` ? Cette partie est pour vous.
+
+L'image `dmx-play` n'existe plus : l'interface est maintenant `dmx-play-interface`. Votre installation continue de tourner, mais elle ne reçoit plus les nouvelles versions tant que son `docker-compose.yml` garde les anciens noms. Une seule fois, dans le dossier de DMX Play :
+
+```sh
+sed -i -e 's/^  dmx-play:/  dmx-play-interface:/; s/^  engine:/  dmx-play-engine:/' \
+  -e 's/dmx-play-web/dmx-play-interface/; s/container_name: dmx-play$/container_name: dmx-play-interface/' \
+  -e 's#thefrcrazy/dmx-play:#thefrcrazy/dmx-play-interface:#; /^#/s/ dmx-play\( \|$\)/ dmx-play-interface\1/g' docker-compose.yml
+grep -q ' CONTAINER:' docker-compose.yml || sed -i 's/^\( *\)ORIGIN: .*/&\n\1CONTAINER: dmx-play-interface/' docker-compose.yml
+docker compose pull && docker compose down --remove-orphans && docker compose up -d
+```
+
+Les jeux enregistrent leur monde, s'arrêtent (jusqu'à 3 minutes), puis redémarrent. Gardez bien `--remove-orphans` : sans lui, les anciens conteneurs restent et Docker refuse les nouveaux noms. Vos serveurs, vos comptes et vos réglages restent dans `./data`.

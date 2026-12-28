@@ -1,12 +1,12 @@
 # DMX Play. Install, or move to the latest version:
 #   docker compose pull && docker compose up -d
 # The engine restarts only if its version changed: it alone cuts the games. To update the site only:
-#   docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
+#   docker compose pull dmx-play-interface && docker compose up -d --no-deps dmx-play-interface
 name: dmx-play
 
 services:
   # The site: pages, accounts, rights. It runs no game.
-  dmx-play:
+  dmx-play-interface:
     container_name: dmx-play-interface
     image: ghcr.io/thefrcrazy/dmx-play-interface:main
     restart: unless-stopped
@@ -43,7 +43,7 @@ services:
       options: { max-size: 10m, max-file: "3" }
 
   # The engine: it runs all the games, in the background. No access to Docker. It answers the site only, through a file in "data/socket".
-  engine:
+  dmx-play-engine:
     container_name: dmx-play-engine
     image: ghcr.io/thefrcrazy/dmx-play-engine:main
     restart: unless-stopped
