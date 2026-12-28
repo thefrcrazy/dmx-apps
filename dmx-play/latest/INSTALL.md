@@ -4,7 +4,7 @@ DMX Play s'installe avec Docker : un fichier `docker-compose.yml`, un fichier `.
 
 | Conteneur | Rôle |
 | --- | --- |
-| `dmx-play-web` | Le site : les pages, les comptes et les droits. Il ne lance aucun jeu. |
+| `dmx-play-interface` | L'interface : les pages, les comptes et les droits. Il ne lance aucun jeu. |
 | `dmx-play-engine` | Le moteur : il installe et fait tourner tous les jeux, chacun enfermé dans son dossier. Il n'a pas accès à Docker. |
 
 Tout ce qui doit être gardé est dans `./data`, au nom du compte que vous choisissez.
@@ -52,7 +52,7 @@ Puis :
 
 ```sh
 docker compose up -d
-docker logs dmx-play-web
+docker logs dmx-play-interface
 ```
 
 La seconde commande affiche le code qui crée le premier compte. Ouvrez l'adresse du site : code, nom, e-mail, puis Face ID, Touch ID, une clé d'accès ou un mot de passe. Ce compte est l'administrateur.
@@ -60,7 +60,7 @@ La seconde commande affiche le code qui crée le premier compte. Ouvrez l'adress
 Plus moyen d'entrer ? Cette commande donne un lien pour choisir une nouvelle clé d'accès ou un nouveau mot de passe :
 
 ```sh
-docker exec dmx-play-web /dmx-play link votre-adresse@exemple.fr
+docker exec dmx-play-interface /dmx-play link votre-adresse@exemple.fr
 ```
 
 ## Les ports des jeux
@@ -100,6 +100,13 @@ Quand seules les pages ont changé, aucun jeu ne s'arrête. Quand le moteur chan
 Pour ne mettre à jour que les pages :
 
 ```sh
+docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
+```
+
+Installé avant la 26.12.8 ? Votre interface s'appelle encore `dmx-play-web`, et elle continue de recevoir les nouvelles versions. Pour prendre le nouveau nom, sans arrêter les jeux, dans le dossier de DMX Play :
+
+```sh
+sed -i 's/dmx-play-web/dmx-play-interface/; s#thefrcrazy/dmx-play:#thefrcrazy/dmx-play-interface:#' docker-compose.yml
 docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
 ```
 

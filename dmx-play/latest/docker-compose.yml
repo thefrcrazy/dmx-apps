@@ -7,8 +7,8 @@ name: dmx-play
 services:
   # The site: pages, accounts, rights. It runs no game.
   dmx-play:
-    container_name: dmx-play-web
-    image: ghcr.io/thefrcrazy/dmx-play:main
+    container_name: dmx-play-interface
+    image: ghcr.io/thefrcrazy/dmx-play-interface:main
     restart: unless-stopped
     read_only: true
     # Just long enough to give "data" to APP_UID, at the very start. It then restarts itself under that account, with no rights left. So does the engine.
@@ -24,7 +24,7 @@ services:
       APP_UID: ${APP_UID:-1000}
       APP_GID: ${APP_GID:-1000}
       # Shown in the commands to type here, when someone cannot get in any more.
-      CONTAINER: dmx-play-web
+      CONTAINER: dmx-play-interface
     volumes:
       - ./data/site:/data
       - ./data/socket:/socket:ro
