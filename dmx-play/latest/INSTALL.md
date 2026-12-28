@@ -4,7 +4,7 @@ DMX Play s'installe avec Docker : un fichier `docker-compose.yml`, un fichier `.
 
 | Conteneur | Rôle |
 | --- | --- |
-| `dmx-play` | Le site : les pages, les comptes et les droits. Il ne lance aucun jeu. |
+| `dmx-play-web` | Le site : les pages, les comptes et les droits. Il ne lance aucun jeu. |
 | `dmx-play-engine` | Le moteur : il installe et fait tourner tous les jeux, chacun enfermé dans son dossier. Il n'a pas accès à Docker. |
 
 Tout ce qui doit être gardé est dans `./data`, au nom du compte que vous choisissez.
@@ -52,7 +52,7 @@ Puis :
 
 ```sh
 docker compose up -d
-docker logs dmx-play
+docker logs dmx-play-web
 ```
 
 La seconde commande affiche le code qui crée le premier compte. Ouvrez l'adresse du site : code, nom, e-mail, puis Face ID, Touch ID, une clé d'accès ou un mot de passe. Ce compte est l'administrateur.
@@ -60,7 +60,7 @@ La seconde commande affiche le code qui crée le premier compte. Ouvrez l'adress
 Plus moyen d'entrer ? Cette commande donne un lien pour choisir une nouvelle clé d'accès ou un nouveau mot de passe :
 
 ```sh
-docker exec dmx-play /dmx-play link votre-adresse@exemple.fr
+docker exec dmx-play-web /dmx-play link votre-adresse@exemple.fr
 ```
 
 ## Les ports des jeux
@@ -103,4 +103,4 @@ Pour ne mettre à jour que les pages :
 docker compose pull dmx-play && docker compose up -d --no-deps dmx-play
 ```
 
-`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.4`, dans `docker-compose.yml`, pour les deux images.
+`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.5`, dans `docker-compose.yml`, pour les deux images.

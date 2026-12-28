@@ -7,7 +7,7 @@ name: dmx-play
 services:
   # The site: pages, accounts, rights. It runs no game.
   dmx-play:
-    container_name: dmx-play
+    container_name: dmx-play-web
     image: ghcr.io/thefrcrazy/dmx-play:main
     restart: unless-stopped
     read_only: true
@@ -23,6 +23,8 @@ services:
       PROXY: ${PROXY:?PROXY is missing in .env}
       APP_UID: ${APP_UID:-1000}
       APP_GID: ${APP_GID:-1000}
+      # Shown in the commands to type here, when someone cannot get in any more.
+      CONTAINER: dmx-play-web
     volumes:
       - ./data/site:/data
       - ./data/socket:/socket:ro
