@@ -23,7 +23,7 @@ eux-mêmes sont hébergés dans les [releases de ce dépôt](https://github.com/
 | [**DmxUtilities**](https://apps.develop-max.com/utilities) | Une quinzaine d'outils dans la barre de menus : presse-papiers, captures, OCR, Authenticator… | macOS 26+ (Apple Silicon) |
 | [**DmxMoney 2**](https://apps.develop-max.com/money) | Finances personnelles locales et privées | macOS, Windows, Linux |
 | [**DMX Play**](https://apps.develop-max.com/play) | Serveurs de jeux auto-hébergés, réglés depuis le navigateur. Remplace DmxServerManager | Docker sur Linux |
-| [**DMX Dock**](https://apps.develop-max.com/dock) | Vos conteneurs Docker en français, depuis le navigateur : mises à jour, journaux, sauvegardes | Docker sur Linux |
+| [**DMX Dock**](https://apps.develop-max.com/dock) | Vos conteneurs Docker en français ou en anglais, depuis le navigateur : mises à jour, journaux, sauvegardes | Docker sur Linux |
 | [**DmxDart**](https://apps.develop-max.com/dart) | Fléchettes multijoueur, même à distance | Web (PWA) |
 | [**DMX Board**](https://apps.develop-max.com/board) | Pages, tâches, tableurs, tableaux blancs et présentations, sur votre Mac ou votre serveur | macOS 15+ (Apple Silicon), serveur Docker, navigateur |
 
