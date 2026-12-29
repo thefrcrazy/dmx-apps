@@ -83,4 +83,4 @@ docker compose pull && docker compose up -d --remove-orphans
 
 Seuls ses deux conteneurs redémarrent, jamais les vôtres. L'agent finit d'abord ce qu'il est en train de faire.
 
-`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.9`, dans `docker-compose.yml`, pour les deux conteneurs.
+`main` suit la dernière version publiée. Pour rester sur une version, remplacez `main` par son numéro, `26.12.10`, dans `docker-compose.yml`, pour les deux conteneurs.
