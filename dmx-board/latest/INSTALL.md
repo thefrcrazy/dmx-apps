@@ -1,20 +1,20 @@
-# Installer un serveur DMX Board
+# Installer un serveur DmxBoard
 
-Un serveur DMX Board s'installe avec Docker : un fichier `docker-compose.yml`, un fichier `.env` à côté, puis `docker compose up -d`. Le serveur garde les collections des sociétés et sert DMX Board dans le navigateur ; les applications de bureau (macOS, plus tard Windows et Linux) se téléchargent à part et se connectent à son adresse.
+Un serveur DmxBoard s'installe avec Docker : un fichier `docker-compose.yml`, un fichier `.env` à côté, puis `docker compose up -d`. Le serveur garde les collections des sociétés et sert DmxBoard dans le navigateur ; les applications de bureau (macOS, plus tard Windows et Linux) se téléchargent à part et se connectent à son adresse.
 
-**Traefik est devant.** Il reçoit Internet, tient les certificats HTTPS et envoie chaque nom de domaine au bon projet. Il y en a un seul par serveur : DMX Board s'y branche par le réseau `proxied`, comme les autres projets.
+**Traefik est devant.** Il reçoit Internet, tient les certificats HTTPS et envoie chaque nom de domaine au bon projet. Il y en a un seul par serveur : DmxBoard s'y branche par le réseau `proxied`, comme les autres projets.
 
 | Projet Docker | Dossier | Fichier | Rôle |
 | --- | --- | --- | --- |
 | `traefik` | `traefik/` | `traefik.yml` | Les ports 80 et 443, les certificats. À installer en premier, sauf si vous avez déjà un Traefik. |
-| `dmx-board` | `dmx-board/` | `docker-compose.yml`, `.env` | DMX Board. Aucun port publié. |
+| `dmx-board` | `dmx-board/` | `docker-compose.yml`, `.env` | DmxBoard. Aucun port publié. |
 
-| Service de DMX Board | Rôle |
+| Service de DmxBoard | Rôle |
 | --- | --- |
 | `postgres` | Prépare `./data` et les secrets manquants à son démarrage, puis PostgreSQL 19 : comptes, sociétés, collections. |
 | `valkey` | Valkey (le remplaçant libre de Redis) : budgets de tentatives de connexion et signaux en direct. Rien n'y est écrit sur disque. |
 | `backend` | Le serveur Rust : API, temps réel, fichiers joints. |
-| `web` | Caddy : DMX Board à `/`, ses pages de connexion, l'API à `/api`, les en-têtes de sécurité. Le seul que Traefik peut joindre. |
+| `web` | Caddy : DmxBoard à `/`, ses pages de connexion, l'API à `/api`, les en-têtes de sécurité. Le seul que Traefik peut joindre. |
 | `backup`, `restore` | Outils lancés à la demande (profil `outils`), jamais par `up`. |
 
 Tout ce qui doit être gardé est dans `./data` (`DATA_PATH`), au nom de l'utilisateur choisi : `postgres`, `files` (fichiers joints), `secrets`, `caddy`, `backups`.
@@ -31,7 +31,7 @@ mkdir -p traefik dmx-board
 curl -fsSL -o traefik/docker-compose.yml $files/traefik.yml
 (cd traefik && docker compose up -d)
 
-# 2. DMX Board
+# 2. DmxBoard
 cd dmx-board
 curl -fsSLO $files/docker-compose.yml
 curl -fsSL -o .env $files/env.example
@@ -96,7 +96,7 @@ Coller `dmx-board.yml` dans un nouveau projet nommé `dmx-board`. Le code du pre
 
 Ne pas placer Cloudflare Access devant `/api` (les applications de bureau ne savent pas répondre à son défi), et désactiver Rocket Loader et la minification pour ce nom d'hôte (la politique de sécurité refuse les scripts réécrits).
 
-## DMX Board dans le navigateur
+## DmxBoard dans le navigateur
 
 `https://board.example.com/` ouvre la même application que celle du bureau, compilée pour le navigateur, après la page de connexion. Elle demande HTTPS (ou `localhost`) et un navigateur récent. Un administrateur peut la fermer (« Accepter la version web » dans l'administration du serveur) : seules les applications installées se connectent alors.
 
@@ -149,9 +149,9 @@ Pour ne pas les répéter à chaque commande : `COMPOSE_FILE=docker-compose.yml:
 
 ## Sécurité
 
-- DMX Board ne publie aucun port. Traefik ne joint que Caddy ; PostgreSQL et Valkey sont sur un réseau interne, sans accès à Internet.
+- DmxBoard ne publie aucun port. Traefik ne joint que Caddy ; PostgreSQL et Valkey sont sur un réseau interne, sans accès à Internet.
 - Traefik ne touche pas au socket de Docker : un filtre (`socket-proxy`) ne lui laisse lire que la liste des conteneurs.
-- Aucun service de DMX Board ne tourne en root. `postgres` démarre ainsi le temps de préparer `./data`, sans accès à Internet, puis devient `APP_UID:APP_GID` et abandonne tous ses droits : il ne lit alors plus que sa base et les secrets. Aucune capacité gardée, `no-new-privileges` ; `backend` et `web` ont un système de fichiers en lecture seule.
+- Aucun service de DmxBoard ne tourne en root. `postgres` démarre ainsi le temps de préparer `./data`, sans accès à Internet, puis devient `APP_UID:APP_GID` et abandonne tous ses droits : il ne lit alors plus que sa base et les secrets. Aucune capacité gardée, `no-new-privileges` ; `backend` et `web` ont un système de fichiers en lecture seule.
 - Les cookies de session sont `HttpOnly` et, en HTTPS, `__Host-` ; les modifications exigent l'origine exacte (`https://DMX_DOMAIN`) et un jeton CSRF.
 - Traefik remplace l'adresse annoncée par un visiteur (`X-Forwarded-For`) par la vraie : un visiteur ne peut pas en changer à chaque essai de mot de passe. Caddy ne croit que le réseau privé, et le backend que Caddy.
 - Valkey exige son mot de passe et refuse les commandes d'administration (`CONFIG`, `KEYS`, `FLUSHALL`, `DEBUG`, `MODULE`…) ; le rôle PostgreSQL de l'application n'est ni superutilisateur ni créateur de rôles ou de bases.

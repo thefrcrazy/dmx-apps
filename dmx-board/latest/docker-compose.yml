@@ -1,4 +1,4 @@
-# DMX Board, auto-hébergé, derrière Traefik (traefik.yml, ou celui que vous avez déjà). Il suffit de
+# DmxBoard, auto-hébergé, derrière Traefik (traefik.yml, ou celui que vous avez déjà). Il suffit de
 # ce fichier, du .env à côté (modèle : .env.example) et de :
 #   docker compose up -d
 # Les dossiers, les secrets et la base se créent seuls au premier démarrage ; tout est dans ./data
@@ -125,7 +125,7 @@ services:
     shm_size: 128mb
     networks: [database]
     healthcheck:
-      # Prêt veut dire : avec le rôle et la base de DMX Board, sans privilèges, créés ici s'ils
+      # Prêt veut dire : avec le rôle et la base de DmxBoard, sans privilèges, créés ici s'ils
       # manquent. Un premier démarrage interrompu se termine ainsi au suivant.
       test:
         - CMD
@@ -346,7 +346,7 @@ networks:
   application:
   database:
     internal: true
-  # Le réseau de Traefik, commun aux projets de ce serveur : il existe avant DMX Board.
+  # Le réseau de Traefik, commun aux projets de ce serveur : il existe avant DmxBoard.
   proxied:
     name: ${TRAEFIK_NETWORK:-proxied}
     external: true

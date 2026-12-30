@@ -1,7 +1,7 @@
 # Traefik, commun à tous les projets de ce serveur : il reçoit Internet, tient les certificats et
-# envoie chaque adresse au bon conteneur. Un seul par serveur, dans son propre dossier. DMX Board
+# envoie chaque adresse au bon conteneur. Un seul par serveur, dans son propre dossier. DmxBoard
 # s'y branche par le réseau « proxied » et ses labels, comme tout autre projet.
-# Vous avez déjà un Traefik : ne prenez pas ce fichier, réglez les TRAEFIK_* du .env de DMX Board.
+# Vous avez déjà un Traefik : ne prenez pas ce fichier, réglez les TRAEFIK_* du .env de DmxBoard.
 #   mkdir traefik && cd traefik      (ce fichier, nommé docker-compose.yml)
 #   docker compose up -d
 name: traefik
