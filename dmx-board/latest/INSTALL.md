@@ -54,7 +54,7 @@ Le premier démarrage crée sans les afficher les mots de passe de PostgreSQL et
 | `IMAGE_TAG` | `latest`, la dernière version publiée. Pour rester sur une version, année.mois.itération : `26.12.3`, ou `26.12` pour la dernière de décembre 2026. La même version de l'application de bureau va avec. |
 | `APP_UID`, `APP_GID` | L'utilisateur propriétaire de `./data` (commande `id` sur le serveur). Les services tournent sous cet utilisateur, jamais en root. |
 | `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER` | Déjà justes avec le `traefik.yml` fourni. Avec le vôtre : son réseau partagé, son entrée HTTPS et le nom de son résolveur de certificats. |
-| `DMX_FILES_MAX_BYTES`, `DMX_FILES_COMPANY_BYTES` | Taille d'un fichier joint (50 Mio au plus), et place de tous ceux d'une société au départ (20 Gio). Cette place se règle ensuite dans l'application, administration du serveur, « Place des fichiers » : pour toutes les sociétés, puis pour chacune. |
+| `DMX_FILES_MAX_BYTES`, `DMX_FILES_COMPANY_BYTES` | Taille d'un fichier joint (50 Mio au plus), et place de tous ceux d'une société au départ (20 Gio). Cette place se règle ensuite dans l'application, administration du serveur, « Place des fichiers » : pour toutes les sociétés, puis pour chacune. Un fichier supprimé compte encore 7 jours, le temps de pouvoir le reprendre ; ses octets sont ensuite effacés, sauf si une version gardée d'un document le contient. |
 
 ## Avec un Traefik déjà installé
 
